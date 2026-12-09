@@ -47,19 +47,19 @@ these libraries from an external CDN.
 
 ## Installation
 
-### Preview release: 0.1.3.pre.1
+### Preview release: 0.1.3.pre.3
 
 The changes described here are being prepared as a prerelease for testing
 with real data. Once it is published to RubyGems.org, install it explicitly:
 
 ```sh
-gem install vg_helper -v 0.1.3.pre.1
+gem install vg_helper -v 0.1.3.pre.3
 ```
 
 Or pin it in your Gemfile:
 
 ```ruby
-gem "vg_helper", "0.1.3.pre.1"
+gem "vg_helper", "0.1.3.pre.3"
 ```
 
 Ordinary installs do not select this prerelease. To test an unpublished
@@ -67,7 +67,7 @@ build, download `vg-helper-gem` from a successful GitHub Actions run,
 extract the ZIP, and install its gem file:
 
 ```sh
-gem install --local vg_helper-0.1.3.pre.1.gem
+gem install --local vg_helper-0.1.3.pre.3.gem
 ```
 
 See [RELEASING.md](RELEASING.md) for packaging and publication instructions.
@@ -315,7 +315,8 @@ chart = VGHelper.draw_xnominal(
 )
 ```
 
-The original order of x values is preserved.
+The original order of x values is preserved using a numeric sort rank,
+without compiling an explicit list of all x labels into a long expression.
 
 This makes `draw_xnominal` useful for data such as:
 

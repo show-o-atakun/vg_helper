@@ -144,4 +144,44 @@ RSpec.describe "VGHelper 0.1.3" do
       end
     end
   end
+
+  describe "nominal x ordering" do
+    it "uses one fixed-size sort specification for 10,000 distinct labels" do
+      labels = 10_000.times.map { |i| "Step_#{10_000 - i}" }
+      df = Rover::DataFrame.new({
+        "x" => labels, "y" => Array.new(labels.length, 1), "category" => Array.new(labels.length, "A")
+      })
+      spec = JSON.parse(VGHelper.draw_xnominal(df, "x", "y", "category").to_json)
+      expect(spec.dig("encoding", "x", "sort")).to eq(
+        "field" => "_order", "op" => "min", "order" => "ascending"
+      )
+      rows = spec.dig("data", "values")
+      expect(rows.map { |row| row["_x_value"] }).to eq(labels)
+      expect(rows.map { |row| row["_order"] }).to eq((0...labels.length).to_a)
+      expect(spec.fetch("params").find { |p| p["name"] == "start" }["value"]).to eq(9_700)
+    end
+
+    it "keeps first-occurrence ranks across main, secondary and reference layers" do
+      df = Rover::DataFrame.new({ "x" => ["C", "A", "C", "B"], "y" => [1, 2, 3, 4], "category" => ["A"] * 4 })
+      df2 = Rover::DataFrame.new({ "x" => ["B", "D"], "y2" => [1, 2] })
+      spec = JSON.parse(VGHelper.draw_xnominal(df, "x", "y", "category",
+        df2: df2, y2_col: "y2", horizontallines: [[2, "limit"]],
+        verticallines: [["A", "known"], ["E", "reference only"]]).to_json)
+      ranks = { "C" => 0, "A" => 1, "B" => 2, "D" => 3, "E" => 4 }
+      rows = spec.dig("data", "values")
+      expect(rows.map { |row| row["_src"] }.uniq).to contain_exactly("main", "horiz", "bar", "vertical")
+      rows.each { |row| expect(row["_order"]).to eq(ranks.fetch(row["_x_value"])) }
+      vertical = spec.fetch("layer").find { |layer| layer.dig("mark", "type") == "rule" }
+      expect(vertical.dig("encoding", "x", "sort")).to eq(spec.dig("encoding", "x", "sort"))
+    end
+
+    it "assigns ranks consistently to nominal NaN x values serialized as null" do
+      df = Rover::DataFrame.new({ "x" => [2.0, Float::NAN, 1.0], "y" => [1, 2, 3], "category" => ["A"] * 3 })
+      chart = nil
+      expect { chart = VGHelper.draw_xnominal(df, "x", "y", "category") }.to output(/NaN/).to_stderr
+      rows = JSON.parse(chart.to_json).dig("data", "values")
+      expect(rows.map { |row| row["_order"] }).to eq([0, 1, 2])
+      expect(rows[1]["_x_value"]).to eq("")
+    end
+  end
 end

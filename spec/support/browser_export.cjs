@@ -39,6 +39,21 @@ const { chromium } = require('playwright');
         window.chartView = (await window.chartResults[0]).view;
         return window.chartView.toSVG();
       });
+      if (fixture.expected_domain) {
+        assert(before.includes('Large nominal dataset'), fixture.name + ': chart rendered');
+        const domain = await page.evaluate(() => window.chartView.scale('x').domain());
+        assert.deepEqual(domain, fixture.expected_domain, fixture.name + ': initial x order');
+        const sliderDomain = await page.evaluate(async () => {
+          await window.chartView.signal('start', 0).signal('end', 19).runAsync();
+          return window.chartView.scale('x').domain();
+        });
+        assert.deepEqual(sliderDomain, fixture.slider_domain, fixture.name + ': x order after range change');
+        assert.deepEqual(errors, [], fixture.name + ': browser errors');
+        assert.deepEqual(remoteRequests, [], fixture.name + ': offline network requests');
+        console.log(fixture.name + ': 10,000 labels, offline rendering and slider ordering passed');
+        await page.close();
+        continue;
+      }
       assert(before.includes('avg: 35.00'), fixture.name + ': main-axis stacked statistics');
       assert(before.includes(fixture.stacked_secondary ? 'avg: 212.50' : 'avg: 106.25'), fixture.name + ': second-axis statistics');
       assert(before.includes('測定結果'));

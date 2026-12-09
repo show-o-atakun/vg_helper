@@ -27,4 +27,18 @@ fixtures = []
   end
 end
 
+
+# Exercise the failure mode independently of the number of series.
+labels = 10_000.times.map { |i| "Step_#{10_000 - i}" }
+df = Rover::DataFrame.new({
+  "x" => labels, "y" => labels.each_index.map { |i| i % 31 + 1 }, "category" => ["A"] * labels.length
+})
+chart = VGHelper.draw_xnominal(df, "x", "y", "category", initialxpoints: 300, title: "Large nominal dataset")
+name = "large_nominal_order"
+VGHelper.write_htmls(chart, File.join(directory, "#{name}.html"))
+fixtures << {
+  name: name, expected_domain: labels.last(300), slider_domain: labels.first(20),
+  spec: JSON.parse(chart.to_json)
+}
+
 File.write(File.join(directory, "fixtures.json"), JSON.generate(fixtures), encoding: "utf-8")

@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+## [0.1.3.pre.3] - 2026-12-09
+
+### Fixed
+
+- Sort nominal x axes by the existing numeric `_order` field instead of an
+  explicit array of x labels, avoiding potentially oversized generated Vega
+  expressions while preserving first-occurrence order and slider behavior.
+- Give vertical reference lines a numeric sort rank, including labels absent
+  from the input DataFrames. Keep missing x values consistent with row ranks.
+
+### Tests
+
+- Cover large nominal datasets, order across layers, and offline browser
+  rendering and slider changes with 10,000 distinct x values.
+
 ## [0.1.3.pre.1] - 2026-10-24
 
 Preview release for testing the upcoming 0.1.3 with real data.

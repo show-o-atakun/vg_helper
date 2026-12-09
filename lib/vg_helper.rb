@@ -947,13 +947,13 @@ module VGHelper
 		x_all =
 			dfdup[x_col_str]
 			.to_a
-			.map(&:to_s)
+			.map { |v| nan_value?(v) ? "" : v.to_s }
 
 		if df2dup
 			x_all +=
 			df2dup[x2_col_str]
 				.to_a
-				.map(&:to_s)
+				.map { |v| nan_value?(v) ? "" : v.to_s }
 		end
 
 		# 元データの出現順を保持
@@ -1035,6 +1035,8 @@ module VGHelper
 		vertical_array = verticallines.map do |vv|
 			{
 				"_x_value" => vv[0].to_s,
+				# Reference-only labels follow the data labels, as with the old sort array.
+				"_order" => xcsh.fetch(vv[0].to_s, xcs.length),
 				"_vertical_name" => vv[1].to_s,
 				"_vertical_dash" => vv[2] || 0,
 				"_src" => "vertical"
@@ -1249,9 +1251,9 @@ module VGHelper
 			field: "_x_value",
 			type: "nominal",
 
-			# ここ重要。
-			# Step_001 → Step_002 → ... の順序を保持。
-			sort: xcs,
+			# Use the existing numeric rank instead of an explicit sort array.
+			# Vega-Lite may compile a long array into a deeply nested expression.
+			sort: { field: "_order", op: "min", order: "ascending" },
 
 			scale: {
 			type: "band"

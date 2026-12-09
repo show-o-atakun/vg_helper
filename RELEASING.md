@@ -2,7 +2,7 @@
 
 ## Current preview
 
-The candidate version is `0.1.3.pre.1`. Preparing a package or running CI
+The candidate version is `0.1.3.pre.3`. Preparing a package or running CI
 does not publish it. There is no automatic RubyGems upload workflow.
 
 ## Build and verify
@@ -14,7 +14,7 @@ intended files: the gemspec determines package contents with `git ls-files`.
 bundle install
 bundle exec rspec
 bundle exec rake build
-bundle exec ruby spec/support/package_smoke.rb pkg/vg_helper-0.1.3.pre.1.gem
+bundle exec ruby spec/support/package_smoke.rb pkg/vg_helper-0.1.3.pre.3.gem
 ```
 
 GitHub Actions also runs these checks, plus offline browser tests. Its
@@ -25,7 +25,7 @@ extracts the gem, and renders offline HTML using its packaged code/assets.
 You can install that candidate on your own machine before publishing:
 
 ```sh
-gem install --local pkg/vg_helper-0.1.3.pre.1.gem
+gem install --local pkg/vg_helper-0.1.3.pre.3.gem
 ```
 
 If using a downloaded artifact, extract the ZIP and omit `pkg/` in that
@@ -39,7 +39,7 @@ and publish the exact tested package:
 
 ```sh
 gem signin
-gem push pkg/vg_helper-0.1.3.pre.1.gem --host https://rubygems.org
+gem push pkg/vg_helper-0.1.3.pre.3.gem --host https://rubygems.org
 ```
 
 Complete any MFA prompt. When using a downloaded CI artifact, omit
@@ -48,13 +48,13 @@ Complete any MFA prompt. When using a downloaded CI artifact, omit
 Verify installation from RubyGems.org with:
 
 ```sh
-gem install vg_helper -v 0.1.3.pre.1
+gem install vg_helper -v 0.1.3.pre.3
 ```
 
 For Bundler users:
 
 ```ruby
-gem "vg_helper", "0.1.3.pre.1"
+gem "vg_helper", "0.1.3.pre.3"
 ```
 
 Ordinary installs ignore prereleases unless explicitly requested. If a
