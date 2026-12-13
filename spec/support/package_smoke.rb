@@ -13,6 +13,8 @@ raise "Package version does not match the checkout" unless spec.version.to_s == 
 required_files = %w[
   lib/vg_helper.rb
   lib/vg_helper/version.rb
+  lib/vg_helper/csv_export.rb
+  lib/vg_helper/assets/csv-export.js
   lib/vg_helper/assets/vega.min.js
   lib/vg_helper/assets/vega-lite.min.js
   lib/vg_helper/assets/vega-embed.min.js
@@ -36,12 +38,13 @@ Dir.mktmpdir("vg-helper-package-") do |directory|
     "value" => [10, 20], "category" => [1, 1]
   })
   charts = [:draw_xdate, :draw_xnominal].map do |helper|
-    VGHelper.public_send(helper, df, "x", "value", "category", title: "パッケージ確認")
+    VGHelper.public_send(helper, df, "x", "value", "category", title: "パッケージ確認", csv_columns: %w[x value])
   end
   html = VGHelper.to_html(charts)
   raise "Invalid generated HTML" unless html.valid_encoding? && html.include?("パッケージ確認")
   raise "Unexpected external runtime" if html.match?(/<script\b[^>]*\bsrc=/i)
   raise "Missing export controls" unless html.scan('"export":true').length == 2
+  raise "Missing CSV controls" unless html.include?("Save data as CSV")
   raise "Missing runtime license notices" unless html.include?("University of Washington Interactive Data Lab")
 end
 

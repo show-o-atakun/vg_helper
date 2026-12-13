@@ -457,6 +457,31 @@ to the currently displayed range.
 
 Category visibility settings are also reflected in the statistics.
 
+## Download the selected rows as CSV
+
+Pass `csv_columns:` to either chart helper and list the columns in the order
+you want them in the file. You can include columns used only for export.
+
+```ruby
+chart = VGHelper.draw_xdate(
+  df, "datetime", "value", "category",
+  csv_columns: %w[datetime category value note]
+)
+```
+
+Open the chart's three-dot menu and choose **Save data as CSV**. The download
+includes observations in the visible x range and enabled categories. Drag a
+brush to narrow the export further, or clear it to export the displayed range
+again. Each row keeps its original values and input order, including the time
+of day in daily mode. Stacked charts export the individual observations.
+
+For a second DataFrame, pass `csv_columns2:` with columns from `df2`.
+**Save secondary data as CSV** uses the same x range and brush. Category
+checkboxes control the first axis. Each axis has its own CSV file.
+
+The menu works in standalone HTML and IRuby output. CSV files use UTF-8 with
+a byte order mark and include a header even when the selection has no rows.
+
 ---
 
 # Secondary y-axis

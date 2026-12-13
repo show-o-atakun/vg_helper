@@ -1,6 +1,7 @@
 require "vega"
 require "rover"
 require "json"
+require_relative "vg_helper/csv_export"
 
 # パラメータを任意に足せる/変更できるようにするには？
 
@@ -135,6 +136,24 @@ module VGHelper
 		value.nil? || nan_value?(value) ? nil : value.to_s
 	end
 
+	# Index once in Ruby. Vega recomputes the flag array once per checkbox
+	# change, then uses a single lookup for each row in each layer.
+	def category_visibility(params, rows, categories, column, checkboxes:)
+		field = "_vg_category_index"
+		field += "_" while rows.first&.key?(field)
+		indices = categories.each_with_index.to_h
+		rows.each { |row| row[field] = indices[row[column]] }
+		flags = categories.each_with_index.map do |category, index|
+			name = "show_#{index}"
+			param = { name: name, value: true }
+			param[:bind] = { input: "checkbox", name: category } if checkboxes
+			params << param
+			name
+		end
+		params << { name: "vg_category_visible", expr: "[#{flags.join(',')}]" }
+		[field, "vg_category_visible[datum[#{field.to_json}]]"]
+	end
+
 	def chart_mark(mark, default = :line_dot)
 		case mark
 		when nil then mark_preset(default)
@@ -200,7 +219,7 @@ module VGHelper
 				   time_mode: :day,
 				   reverse_orient: false,
 				   width: 640, height: 360,
-				   title: nil, categories: nil)
+				   title: nil, categories: nil, csv_columns: nil, csv_columns2: nil)
 
 		x_col = x_col.to_s
 		y_col = y_col.to_s
@@ -534,28 +553,9 @@ module VGHelper
 			]
 		end
 		
-		categ_params = categories.map.with_index do |c, i|
-			ctp = {
-				name: "show_#{i}",
-				value: true
-			}
-
-			if category_check
-				ctp[:bind] = {
-				input: "checkbox",
-				name: c
-				}
-			end
-
-			ctp
-		end
-
-		params += categ_params
-		
-		categ_transforms = categories.map.with_index {|c, i|
-			 "(show_#{i} && datum[#{category_col.to_s.to_json}] == #{c.to_s.to_json})" }
-		.join(" || ")
-		categ_transforms = "false" if categ_transforms.empty?
+		category_index, categ_transforms = category_visibility(
+			params, v1_array, categories, category_col, checkboxes: category_check
+		)
 		
 		# 第二縦軸
 		bar_layer = []
@@ -643,7 +643,7 @@ module VGHelper
 			transform: [
 				{
 				filter:
-					"datum['#{x_col}'] >= min_x && datum['#{x_col}'] <= max_x"
+					"isValid(datum[#{x_col.to_json}]) && datum[#{x_col.to_json}] >= min_x && datum[#{x_col.to_json}] <= max_x"
 				},
 				{
 				filter:
@@ -669,7 +669,7 @@ module VGHelper
 				},
 				{
 				calculate:
-					"'#{y_col}  n: ' + format(datum.n, 'd')" \
+					"#{(y_col + '  n: ').to_json} + format(datum.n, 'd')" \
 					" + '  avg: ' + format(datum.avg, '.2f')" \
 					" + '  std: ' + format(datum.std, '.2f')" \
 					" + '  max: ' + format(datum.max, '.2f')" \
@@ -698,7 +698,7 @@ module VGHelper
 				transform: [
 				{
 					filter:
-					"datum['#{x2_col}'] >= min_x && datum['#{x2_col}'] <= max_x"
+					"isValid(datum[#{x2_col.to_json}]) && datum[#{x2_col.to_json}] >= min_x && datum[#{x2_col.to_json}] <= max_x"
 				},
 
 				{
@@ -759,7 +759,7 @@ module VGHelper
 
 				{
 					calculate:
-					"'#{y2_col}  n: ' + format(datum.n, 'd')" \
+					"#{(y2_col + '  n: ').to_json} + format(datum.n, 'd')" \
 					" + '  avg: ' + format(datum.avg, '.2f')" \
 					" + '  std: ' + format(datum.std, '.2f')" \
 					" + '  max: ' + format(datum.max, '.2f')" \
@@ -799,7 +799,12 @@ module VGHelper
 			configure_statistics!(info_layer2[0], y2_col, "_x_date_str", markkind2[:type].to_s == "bar")
 		end
 
-		builder = Vega.lite
+		builder = CsvExport.chart(
+			primary: { df: df, rows: v1_array, columns: csv_columns, range_field: x_col },
+			secondary: { df: y2_col && df2, rows: v2_array, columns: csv_columns2, range_field: x2_col },
+			category_index: category_index, brush_field: "_x_date_str", range_signals: %w[min_x max_x],
+			source_field: "_data_src"
+		)
 			.title(title)
 			.data(values: all_values)
 			.params(params)
@@ -829,7 +834,7 @@ module VGHelper
 	def draw_xnominal(
 		df, x_col, y_col, category_col,
 		df2: nil, x2_col: nil, y2_col: nil, y2_category_col: nil,
-		categories: nil,
+		categories: nil, csv_columns: nil, csv_columns2: nil,
 		miny: nil, maxy: nil,
 		miny2: nil, maxy2: nil,
 		minydefault: nil, maxydefault: nil,
@@ -1203,34 +1208,13 @@ module VGHelper
 		############################
 
 		category_transforms = []
+		category_index = nil
 
 		if category_check
-			category_params =
-			categories.map.with_index do |c, i|
-				{
-				name: "show_#{i}",
-				value: true,
-				bind: {
-					input: "checkbox",
-					name: c
-				}
-				}
-			end
-
-			params += category_params
-
-			categ_filter_str =
-			categories.map.with_index do |c, i|
-				"(show_#{i} && datum[#{category_col_str.to_s.to_json}] == #{c.to_s.to_json})"
-			end.join(" || ")
-			categ_filter_str = "false" if categ_filter_str.empty?
-
-			category_transforms = [
-			{
-				filter:
-				categ_filter_str
-			}
-			]
+			category_index, predicate = category_visibility(
+				params, v1_array, categories, category_col_str, checkboxes: true
+			)
+			category_transforms << { filter: predicate }
 		end
 
 		############################
@@ -1549,7 +1533,7 @@ module VGHelper
 
 				{
 				calculate:
-					"'#{y_col_str}  n: ' + format(datum.n, 'd')" \
+					"#{(y_col_str + '  n: ').to_json} + format(datum.n, 'd')" \
 					" + '  avg: ' + format(datum.avg, '.2f')" \
 					" + '  std: ' + format(datum.std, '.2f')" \
 					" + '  max: ' + format(datum.max, '.2f')" \
@@ -1659,7 +1643,7 @@ module VGHelper
 
 					{
 					calculate:
-						"'#{y2_col_str}  n: ' + format(datum.n, 'd')" \
+					"#{(y2_col_str + '  n: ').to_json} + format(datum.n, 'd')" \
 						" + '  avg: ' + format(datum.avg, '.2f')" \
 						" + '  std: ' + format(datum.std, '.2f')" \
 						" + '  max: ' + format(datum.max, '.2f')" \
@@ -1706,7 +1690,12 @@ module VGHelper
 		end
 		
 		builder =
-			Vega.lite
+			CsvExport.chart(
+				primary: { df: df, rows: v1_array, columns: csv_columns, range_field: "_order" },
+				secondary: { df: df2dup && df2, rows: v2_array, columns: csv_columns2, range_field: "_order" },
+				category_index: category_index, brush_field: "_x_value", range_signals: xslide ? %w[start end] : nil,
+				source_field: "_src"
+			)
 				.data(values: all_data)
 				.params(params)
 				.encoding(x: x_encoding)

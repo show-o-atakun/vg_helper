@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+- Add selected-row CSV downloads to date and nominal charts. Choose ordered
+  columns with `csv_columns` and `csv_columns2` for the two DataFrames.
+- Avoid deeply nested category filter expressions with many series. Use
+  quoted field names in temporal range filters and statistics labels.
+
 ## [0.1.3.pre.3] - 2026-12-09
 
 ### Fixed
