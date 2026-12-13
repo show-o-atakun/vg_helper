@@ -23,6 +23,8 @@ jobs:
           bundler: '2.5.23'
       - name: Install Ruby dependencies
         run: |
+          # numo-narray 0.9.2.1 uses C17's unspecified-argument function declarations.
+          bundle config set --local build.numo-narray --with-cflags=-std=gnu17
           bundle lock --add-platform ruby
           bundle install
       - run: bundle exec rspec
